@@ -40,7 +40,7 @@ from scipy.stats import wasserstein_distance
 
 import blackjax
 
-MODELS = sorted(p.stem for p in (ROOT / "models").glob("*.py") if p.stem != "__init__")
+MODELS = sorted(p.stem for p in (ROOT / "models").glob("*.py") if p.stem not in ("__init__", "make_reference_runs"))
 MATCH = 3.0
 GRID_START, GRID_RATIO = 5, 1.3
 AFTER = 2  # prefixes recorded after the first match
