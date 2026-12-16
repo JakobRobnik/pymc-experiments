@@ -4,11 +4,11 @@ set -e
 cd "$(dirname "$0")"
 export NUTPIE_CORES=2
 
-# 1. performance: MCLMC with 50 adaptation samples vs nutpie with 100 tuning iterations, 2000 production samples
-python run.py --out results/performance --mclmc-adaptation 50 --nutpie-tune 100 --production-samples 2000 --jobs 2
+# 1. performance: MCLMC with 50 adaptation samples vs nutpie with 100 tuning iterations, 4000 production samples
+python run.py --out results/performance --mclmc-adaptation 50 --nutpie-tune 100 --production-samples 4000 --jobs 2
 
 # 2. convergence of MCLMC with 1000 adaptation samples (the setting of the diagnostic)
-python run.py --out results/convergence_a1000 --samplers mclmc --mclmc-adaptation 1000 --production-samples 2000 --jobs 2
+python run.py --out results/convergence_a1000 --samplers mclmc --mclmc-adaptation 1000 --production-samples 4000 --jobs 2
 
 # 3. half step-size diagnostic with the same tuning
 python diagnostic.py --out results/diagnostic --adaptation 1000 --samples 2000 --chains 8 --jobs 2 \

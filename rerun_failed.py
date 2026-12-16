@@ -18,13 +18,14 @@ import common
 def rerun_model(name, source, out, factor):
     common.require_fork()
     path = Path(out) / f"{name}.jsonl"
-    if path.exists():
-        return
+    done = {r["seed"] for r in common.read_records(out).get(name, [])} if path.exists() else set()
     before = [r for r in common.read_records(source)[name] if r["sampler"] == "mclmc"]
     adaptation, production, chains = before[0]["tuning"], before[0]["production"], before[0]["chains"]
     model, logdensity, x0, layout = common.build(name)
     reference = common.load_reference(name)
     for seed in sorted(r["seed"] for r in before):
+        if seed in done:
+            continue
         draws, cost, info = common.run_mclmc(logdensity, x0, adaptation, production, chains, seed, factor)
         record = common.record_of(name, "mclmc", adaptation, production, chains, seed, draws, cost, info, reference,
                                   {"step_size_factor": factor})

@@ -34,18 +34,18 @@ pip install -e /path/to/blackjax_fork
 - 4 chains. Each sampler gets one tuning length, identical for all models: MCLMC 50 adaptation samples, nutpie 100 tuning iterations.
 - A *sample* of MCLMC is `ceil(L / step_size)` integrator steps (median over chains); no thinning, every step is kept. A nutpie sample is one draw.
 - Cost is the number of gradient evaluations per chain, including tuning (MCLMC 2 per step, nutpie its leapfrog steps).
-- Production is run for 2000 samples; the smallest prefix (grid 5 * 1.3^k samples) whose worst-coordinate marginal Wasserstein-1 distance to the reference is at most 3 times the noise floor counts as converged. The floor is the W1 between the two halves of the reference chains.
-- Reference: nutpie, 4 chains x 1000 draws, one run per model (`models/reference_runs`).
+- Production is run for 4000 samples (MCLMC and nutpie alike); the smallest prefix (grid 5 * 1.3^k samples) whose worst-coordinate marginal Wasserstein-1 distance to the reference is at most 3 times the noise floor counts as converged. The floor is the W1 between the two halves of the reference chains.
+- Reference: nutpie, 4 chains x 1000 draws after 1000 tuning iterations, seed 1, one run per model (`models/reference_runs`).
 - 5 seeds (2002-2006). A model *fails* if fewer than half of the seeds converge. The cost shown is the median over the converged seeds.
 - Speed-up = nutpie cost / MCLMC cost.
 
 ## Results
 
-### 1. Performance (MCLMC 50 adaptation samples vs NUTS 100 tuning iterations)
+### 1. Performance (MCLMC 50 adaptation samples vs NUTS 100 tuning iterations, 4000 production samples)
 
 `python run.py` -> `results/performance/table.md`
 
-Models: 37. Both converge: 33. MCLMC cheaper on 25. Speed-up (nutpie cost / MCLMC cost) over models where both converge: geometric mean 1.91x, median 1.97x. MCLMC fails on 3 (`GLM_rolling_regression`, `item_response_nba`, `malaria_hsgp`), nutpie on 2 (`GLM_rolling_regression`, `eight_schools_centered`).
+Models: 37. Both converge: 33. MCLMC cheaper on 25. Speed-up (nutpie cost / MCLMC cost) over models where both converge: geometric mean 1.91x, median 1.97x. MCLMC fails on 3 (`GLM_rolling_regression`, `item_response_nba`, `malaria_hsgp`), nutpie on 1 (`eight_schools_centered`).
 
 | model | MCLMC cost | MCLMC seeds | NUTS cost | NUTS seeds | speed-up |
 |---|---:|---:|---:|---:|---:|
@@ -58,7 +58,7 @@ Models: 37. Both converge: 33. MCLMC cheaper on 25. Speed-up (nutpie cost / MCLM
 | `GLM_poisson_regression` | 1,600 | 5/5 | 2,760 | 5/5 | 1.72x |
 | `GLM_robust_ols` | 630 | 5/5 | 422 | 5/5 | 0.67x |
 | `GLM_robust_studentt` | 734 | 5/5 | 865 | 5/5 | 1.18x |
-| `GLM_rolling_regression` | fails | 0/5 | fails | 2/5 | - |
+| `GLM_rolling_regression` | fails | 0/4 | 2,906,506 | 3/4 | - |
 | `ab_testing_revenue` | 728 | 5/5 | 597 | 5/5 | 0.82x |
 | `air_passengers_prophet` | 2,092 | 5/5 | 10,220 | 5/5 | 4.89x |
 | `ar2` | 768 | 5/5 | 868 | 5/5 | 1.13x |
@@ -67,7 +67,7 @@ Models: 37. Both converge: 33. MCLMC cheaper on 25. Speed-up (nutpie cost / MCLM
 | `eight_schools_centered` | 5,354 | 5/5 | fails | 2/5 | - |
 | `eight_schools_noncentered` | 668 | 5/5 | 1,067 | 5/5 | 1.60x |
 | `election88_hierarchical_logistic` | 662 | 5/5 | 1,307 | 5/5 | 1.97x |
-| `forecasting_structural_ar_trend_seasonal` | 3,988 | 4/5 | 2,746 | 5/5 | 0.69x |
+| `forecasting_structural_ar_trend_seasonal` | 3,988 | 5/5 | 2,746 | 5/5 | 0.69x |
 | `german_credit_lognormal_scale` | 1,110 | 5/5 | 7,448 | 5/5 | 6.71x |
 | `hierarchical_partial_pooling` | 712 | 5/5 | 1,378 | 5/5 | 1.93x |
 | `hsgp_basic_1d` | 888 | 5/5 | 5,757 | 5/5 | 6.48x |
@@ -84,15 +84,15 @@ Models: 37. Both converge: 33. MCLMC cheaper on 25. Speed-up (nutpie cost / MCLM
 | `sr08_wine_judges` | 732 | 5/5 | 3,332 | 5/5 | 4.55x |
 | `sr12_tadpole_predator` | 640 | 5/5 | 1,637 | 5/5 | 2.56x |
 | `sr13_district_urban_contraception` | 744 | 5/5 | 1,974 | 5/5 | 2.65x |
-| `sr14_correlated_varying_effects` | 668 | 5/5 | 2,057 | 5/5 | 3.08x |
+| `sr14_correlated_varying_effects` | 668 | 5/5 | 2,102 | 5/5 | 3.15x |
 | `stochastic_volatility` | 7,202 | 5/5 | 25,945 | 5/5 | 3.60x |
 
-### 2. Diagnostic (MCLMC, 1000 adaptation samples, 2000 production samples)
+### 2. Diagnostic (MCLMC, 1000 adaptation samples; convergence with 4000 production samples)
 
 `python run.py --samplers mclmc --mclmc-adaptation 1000 --out results/convergence_a1000`, then `python diagnostic.py`
 -> `results/diagnostic/table.md`. The diagnostic tunes, runs S samples at the tuned step size and twice at half the step
 size (same L), and reports the worst-coordinate W1 between full and half step size, in units of the half-step standard
-deviation (8 chains, one seed). Top 10 of 37 models:
+deviation (8 chains, 2000 samples, one seed). Top 10 of 37 models:
 
 ![diagnostic table](results/diagnostic_table.png)
 
@@ -115,9 +115,12 @@ at 1000 adaptation samples: `stochastic_volatility` converges with 50 (table 1) 
 - One nutpie reference per model; the threshold of 3 x floor is not calibrated against any error measure.
 - The diagnostic is a single seed. Its gap between failing and non-failing models is large for ranks 1-3 and small for `item_response_nba` (0.36 vs 0.16 for the next model).
 - `item_response_nba` is borderline: it converges in 2/5 seeds at 50 adaptation samples, 1/5 at 1000, and the W1/floor stays near 4 (threshold 3).
-- `GLM_rolling_regression` does not converge with the halved step size either (W1/floor 13.3 -> 7.1), so a smaller step size does not fix every failure. Its nutpie run converges in only 2/5 seeds.
+- `GLM_rolling_regression` does not converge with the halved step size either (W1/floor 13.3 -> 7.1), so a smaller step size does not fix every failure. Nutpie converges on 3 of its 4 seeds at 4000 draws (it needs up to 3500 draws).
 - The tables are one run each (`results/**/*.jsonl` holds every record). Cost is per chain in gradient evaluations; wall-clock time was not measured.
-- Nutpie production here is 2000 draws; with more draws some of the nutpie failures may converge.
+- `GLM_rolling_regression` has 4 seeds in table 1: seed 2006 was stopped after about a day because the nutpie run (millions of gradient evaluations per chain) had not finished. Its nutpie cost (2.9M) is far above MCLMC, but MCLMC fails on this model.
+- Nutpie's only failure, `eight_schools_centered`, is borderline: its W1/floor plateaus at 3.0-3.4. Even nutpie with the reference settings (tune 1000, 1000 draws) and a new seed gave W1/floor 2.5-3.7 over four seeds, so the 3 x floor criterion is stricter than run-to-run variation for this model (checked on this model only).
+- Seed 2005 of `eight_schools_centered` passed in an earlier run whose grid included 757 draws (W1/floor 2.96), but the current grid has no point there, so borderline results depend on the prefix grid.
+- The rerun of the failed models and the convergence run use 4000 production samples; the diagnostic itself uses 2000.
 - During `GLM_rolling_regression` pytensor prints rewrite warnings (`OverflowError ... int8`); sampling continued, and I did not check whether they affect the result.
 - The model files and data come from the catalogue repository (commit 02caf55). I found no licence file there, so their redistribution terms are unverified; check before making this repository public.
 - `models/reference_runs` is 150 MB; regenerating it will not reproduce it bit for bit.
