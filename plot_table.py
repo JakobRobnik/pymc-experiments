@@ -45,7 +45,7 @@ def draw(rows, path):
                "W1 <= 3 x floor). Diagnostic: worst-coordinate W1 between full and half step size runs,\n"
                "8 chains, 2000 samples, one seed.")
     ax.text(1, n + 0.85, caption, ha="left", va="top", fontsize=7.2, color=MUTED, fontfamily="serif", linespacing=1.5)
-    fig.savefig(path, bbox_inches="tight", facecolor=fig.get_facecolor())
+    fig.savefig(path, dpi=400, bbox_inches="tight", facecolor=fig.get_facecolor())
 
 
 if __name__ == "__main__":
