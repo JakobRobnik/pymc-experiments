@@ -1,6 +1,6 @@
 # MCLMC vs NUTS on the pymc model catalogue
 
-Benchmark of the BlackJAX MCLMC tuner (`blackjax.mclmc_find_L_and_step_size`, fork branch `mclmc-tuning-takeaways`)
+Benchmark of the BlackJAX MCLMC tuner (`blackjax.mclmc_find_L_and_step_size`, fork branch `mclmc-fisher_tuning`)
 against nutpie NUTS on 37 models of the [pymc-model-catalogue](https://github.com/ricardoV94/pymc-model-catalogue).
 Also contains a half step-size diagnostic that flags models where MCLMC is not converged, and a script that reruns
 the failed models with a smaller step size.
@@ -20,12 +20,12 @@ reproduce.sh             runs everything below
 
 ## Install
 
-Needs the BlackJAX fork whose MCLMC tuner takes `num_samples` / `num_adaptation_samples` (commit d168f02 or later;
-these commits are local to the author and not pushed). `common.require_fork()` stops with an error otherwise.
+Needs the BlackJAX fork whose MCLMC tuner takes `num_samples` / `num_adaptation_samples` (commit d168f02 or later, branch
+`mclmc-fisher_tuning` of https://github.com/reubenharry/blackjax). `common.require_fork()` stops with an error otherwise.
 
 ```bash
 pip install -r requirements.txt
-pip install -e /path/to/blackjax_fork
+pip install git+https://github.com/reubenharry/blackjax.git@mclmc-fisher_tuning
 ./reproduce.sh
 ```
 
