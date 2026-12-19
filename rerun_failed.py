@@ -5,7 +5,7 @@ reruns them with exactly the same tuning, seeds, chains and production samples, 
 by FACTOR (L unchanged, so each sample has 1 / FACTOR times as many steps). The cost counts the extra steps.
 
 Usage: python rerun_failed.py --from results/convergence_a1000 [--factor 0.5] [--out results/rerun_failed]
-                              [--models M ...] [--jobs 3]
+                              [--models M ...] [--jobs 3] [--production N] [--thin K]
 """
 import argparse
 from pathlib import Path
@@ -15,18 +15,19 @@ import numpy as np
 import common
 
 
-def rerun_model(name, source, out, factor):
+def rerun_model(name, source, out, factor, production=None, thin=1):
     common.require_fork()
     path = Path(out) / f"{name}.jsonl"
     done = {r["seed"] for r in common.read_records(out).get(name, [])} if path.exists() else set()
     before = [r for r in common.read_records(source)[name] if r["sampler"] == "mclmc"]
-    adaptation, production, chains = before[0]["tuning"], before[0]["production"], before[0]["chains"]
+    adaptation, chains = before[0]["tuning"], before[0]["chains"]
+    production = production or before[0]["production"]
     model, logdensity, x0, layout = common.build(name)
     reference = common.load_reference(name)
     for seed in sorted(r["seed"] for r in before):
         if seed in done:
             continue
-        draws, cost, info = common.run_mclmc(logdensity, x0, adaptation, production, chains, seed, factor)
+        draws, cost, info = common.run_mclmc(logdensity, x0, adaptation, production, chains, seed, factor, thin)
         record = common.record_of(name, "mclmc", adaptation, production, chains, seed, draws, cost, info, reference,
                                   {"step_size_factor": factor})
         common.append_record(path, record)
@@ -58,6 +59,8 @@ if __name__ == "__main__":
     parser.add_argument("--out", default="results/rerun_failed")
     parser.add_argument("--models", nargs="*", default=None)
     parser.add_argument("--jobs", type=int, default=3)
+    parser.add_argument("--production", type=int, default=None, help="production samples (default: as in --from)")
+    parser.add_argument("--thin", type=int, default=1, help="store every THIN-th step (memory only)")
     args = parser.parse_args()
     records = common.read_records(args.source)
     failed = args.models or [m for m, rs in sorted(records.items())
@@ -65,5 +68,6 @@ if __name__ == "__main__":
                              and common.converged_seeds([r for r in rs if r["sampler"] == "mclmc"])[0]
                              < len([r for r in rs if r["sampler"] == "mclmc"]) / 2]
     print("failed models:", failed, flush=True)
-    common.map_models(rerun_model, failed, args.jobs, source=args.source, out=args.out, factor=args.factor)
+    common.map_models(rerun_model, failed, args.jobs, source=args.source, out=args.out, factor=args.factor,
+                    production=args.production, thin=args.thin)
     summarize(args.source, args.out, args.factor)

@@ -97,11 +97,14 @@ def prefix_grid(production):
     return [t for t in grid if t <= production]
 
 
-def needed_prefix(draws, reference, production, steps_per_sample=1):
-    """First prefix (in samples) within MATCH x floor of the reference, and the ratio curve around it."""
+def needed_prefix(draws, reference, production, steps_per_sample=1, thin=1):
+    """First prefix (in samples) within MATCH x floor of the reference, and the ratio curve around it.
+
+    `draws` holds every `thin`-th step, so a prefix of t samples is the first t * steps_per_sample / thin draws.
+    """
     grid, curve, hit = prefix_grid(production), [], None
     for k, t in enumerate(grid):
-        w1, floor = compare(draws[:, : t * steps_per_sample], reference)
+        w1, floor = compare(draws[:, : int(t * steps_per_sample / thin)], reference)
         curve.append((t, w1 / floor))
         if hit is None and curve[-1][1] <= MATCH:
             hit = k
@@ -136,8 +139,8 @@ def mclmc_tune(logdensity, x0, chains, adaptation, num_samples, seed):
     return states, params, np.asarray(tune_steps)
 
 
-def mclmc_positions(logdensity, states, params, step_size, key, num_steps):
-    """Run every chain for num_steps steps from its tuned state, keeping all positions: (chains, steps, dim)."""
+def mclmc_positions(logdensity, states, params, step_size, key, num_steps, thin=1):
+    """Run every chain for num_steps steps from its tuned state, keeping every `thin`-th position: (chains, steps, dim)."""
     def one_chain(state, L, eps, inverse_mass_matrix, k):
         sampler = blackjax.mclmc(logdensity, L=L, step_size=eps, inverse_mass_matrix=inverse_mass_matrix)
 
@@ -145,7 +148,13 @@ def mclmc_positions(logdensity, states, params, step_size, key, num_steps):
             s, _ = sampler.step(kk, s)
             return s, s.position
 
-        return jax.lax.scan(step, state, jax.random.split(k, num_steps))[1]
+        def block(s, kk):
+            s = jax.lax.scan(lambda t, k2: (sampler.step(k2, t)[0], None), s, jax.random.split(kk, thin))[0]
+            return s, s.position
+
+        if thin == 1:
+            return jax.lax.scan(step, state, jax.random.split(k, num_steps))[1]
+        return jax.lax.scan(block, state, jax.random.split(k, -(-num_steps // thin)))[1]
 
     keys = jax.random.split(key, params.L.shape[0])
     return jax.jit(jax.vmap(one_chain))(states, params.L, step_size, params.inverse_mass_matrix, keys)
@@ -158,20 +167,21 @@ def steps_per_sample_of(params, step_size):
     return (int(np.median(np.ceil(L[good] / eps[good]))) if good.any() else 1), good
 
 
-def run_mclmc(logdensity, x0, adaptation, production, chains, seed, step_size_factor=1.0):
+def run_mclmc(logdensity, x0, adaptation, production, chains, seed, step_size_factor=1.0, thin=1):
     """Tune, run `production` samples per chain, return the draws, a cost function and a record.
 
     step_size_factor < 1 reruns the sampling with a smaller step size and the same L (more steps per sample).
+    thin > 1 stores every `thin`-th step only (memory); the cost still counts every step.
     """
     states, params, tune_steps = mclmc_tune(logdensity, x0, chains, adaptation, production, seed)
     step_size = params.step_size * step_size_factor
     steps_per_sample, good = steps_per_sample_of(params, step_size)
     draws = np.asarray(mclmc_positions(logdensity, states, params, step_size,
-                                       jax.random.PRNGKey(seed + 1), production * steps_per_sample))
+                                       jax.random.PRNGKey(seed + 1), production * steps_per_sample, thin))
     good &= np.isfinite(draws).all(axis=(1, 2))
     tuning_steps = float(tune_steps.max())
     info = {"failed_chains": int((~good).sum()), "tuning_steps": tuning_steps, "steps_per_sample": steps_per_sample,
-            "step_size_median": float(np.median(np.asarray(step_size)[good])) if good.any() else None,
+            "thin": thin, "step_size_median": float(np.median(np.asarray(step_size)[good])) if good.any() else None,
             "L_median": float(np.median(np.asarray(params.L)[good])) if good.any() else None}
     return draws[good], (lambda t: 2.0 * (tuning_steps + t * steps_per_sample)), info
 
@@ -194,7 +204,7 @@ def run_nutpie(compiled, layout, tune, draws, chains, seed):
 
 def record_of(name, sampler, tuning, production, chains, seed, draws, cost, info, reference, extra=None):
     """Convergence record: needed samples, cost and the ratio curve."""
-    needed, curve = (needed_prefix(draws, reference, production, info["steps_per_sample"])
+    needed, curve = (needed_prefix(draws, reference, production, info["steps_per_sample"], info.get("thin", 1))
                      if len(draws) else (None, []))
     record = {"model": name, "sampler": sampler, "tuning": tuning, "production": production, "chains": chains,
               "seed": seed, "needed_samples": needed, "cost": cost(needed) if needed else None, "curve": curve,
