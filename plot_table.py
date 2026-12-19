@@ -40,7 +40,7 @@ def draw(rows, path):
                 fontfamily="serif", fontweight="bold" if fails else "normal")
         ax.text(COLUMNS["seeds"], y, seeds, ha="right", va="center", fontsize=9.5, color=colour, fontfamily="serif")
     ax.plot([1, 99.5], [n + 0.25, n + 0.25], color=INK, lw=1.1)
-    caption = ("MCLMC, 1000 adaptation samples. Convergence: 5 seeds x 4 chains, 2000 production samples;\n"
+    caption = ("MCLMC, 1000 adaptation samples. Convergence: 5 seeds x 4 chains, 4000 production samples;\n"
                "a model fails if fewer than half of the seeds match the nutpie reference (worst-coordinate\n"
                "W1 <= 3 x floor). Diagnostic: worst-coordinate W1 between full and half step size runs,\n"
                "8 chains, 2000 samples, one seed.")
