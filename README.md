@@ -109,13 +109,34 @@ at 1000 adaptation samples: `stochastic_volatility` converges with 50 (table 1) 
 | `item_response_nba` | 1/5 | 5/5 | 4.0 | 1.9 |
 | `malaria_hsgp` | 0/5 | 5/5 | 7.8 | 1.5 |
 | `stochastic_volatility` | 0/5 | 5/5 | 4.2 | 1.8 |
+### 4. `GLM_rolling_regression` at a much smaller step size
+
+`python rerun_failed.py --from results/convergence_a1000 --models GLM_rolling_regression --factor 0.03125 --production 500 --thin 10 --out results/rolling_small_step`
+
+1000 adaptation samples, step size x1/32, same L (about 1585 steps per sample), 500 production samples, 4 chains. Every
+`--thin`-th step is stored (memory only); the cost counts every step (2 gradients per step, tuning included).
+
+| seed | MCLMC samples to converge | MCLMC gradient evaluations | best W1/floor | nutpie (tune 100) draws | nutpie gradient evaluations |
+|---|---:|---:|---:|---:|---:|
+| 2002 | 333 | 1,065,628 | 2.20 | 1606 | 1,691,406 |
+| 2003 | 433 | 1,327,230 | 2.62 | 2088 | 2,170,173 |
+| 2004 | not within 500 | - | 3.07 | 3528 | 3,642,840 |
+| 2005 | not within 500 | - | 3.09 | not within 4000 | - |
+| 2006 | 256 | 820,514 | 2.07 | - | - |
+
+Median over the converged seeds: MCLMC 1.07 M (3 of 5 seeds), nutpie 2.17 M (3 of 4 seeds). MCLMC's seed-2006 run has no
+nutpie counterpart because the nutpie run for that seed was stopped. This step size was chosen after seeing that seed 2002
+converges there; it is not a global setting. Exploratory single-seed runs (seed 2002, thinned storage, not part of the
+scripts here) gave W1/floor 13.5, 7.4, 5.5 and 4.1 at factors 1, 1/2, 1/4 and 1/8 (4.1 does not converge), and 2.9-3.2 at 1/16.
+Five times longer adaptation (5000 samples) did not change the result. The worst coordinate is the observation noise
+`sd_log__`: its MCLMC mean is -3.85 at the tuned step size and -4.7 to -5.0 at 1/32, against -5.35 in the reference.
 
 ## Caveats
 
 - One nutpie reference per model; the threshold of 3 x floor is not calibrated against any error measure.
 - The diagnostic is a single seed. Its gap between failing and non-failing models is large for ranks 1-3 and small for `item_response_nba` (0.36 vs 0.16 for the next model).
 - `item_response_nba` is borderline: it converges in 2/5 seeds at 50 adaptation samples, 1/5 at 1000, and the W1/floor stays near 4 (threshold 3).
-- `GLM_rolling_regression` does not converge with the halved step size either (W1/floor 13.3 -> 7.1), so a smaller step size does not fix every failure. Nutpie converges on 3 of its 4 seeds at 4000 draws (it needs up to 3500 draws).
+- `GLM_rolling_regression` does not converge with the halved step size (W1/floor 13.3 -> 7.1), but it does at 1/32 of the tuned step size (section 4). Nutpie converges on 3 of its 4 seeds at 4000 draws (it needs up to 3500 draws).
 - The tables are one run each (`results/**/*.jsonl` holds every record). Cost is per chain in gradient evaluations; wall-clock time was not measured.
 - `GLM_rolling_regression` has 4 seeds in table 1: seed 2006 was stopped after about a day because the nutpie run (millions of gradient evaluations per chain) had not finished. Its nutpie cost (2.9M) is far above MCLMC, but MCLMC fails on this model.
 - Nutpie's only failure, `eight_schools_centered`, is borderline: its W1/floor plateaus at 3.0-3.4. Even nutpie with the reference settings (tune 1000, 1000 draws) and a new seed gave W1/floor 2.5-3.7 over four seeds, so the 3 x floor criterion is stricter than run-to-run variation for this model (checked on this model only).

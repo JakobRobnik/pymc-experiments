@@ -16,3 +16,7 @@ python diagnostic.py --out results/diagnostic --adaptation 1000 --samples 2000 -
 
 # 4. rerun the failed models with half the tuned step size
 python rerun_failed.py --from results/convergence_a1000 --factor 0.5 --out results/rerun_failed --jobs 2
+
+# 5. GLM_rolling_regression at 1/32 of the tuned step size (thinned storage, see README)
+python rerun_failed.py --from results/convergence_a1000 --models GLM_rolling_regression --factor 0.03125 \
+    --production 500 --thin 10 --out results/rolling_small_step --jobs 1
